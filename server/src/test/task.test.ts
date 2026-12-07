@@ -50,7 +50,7 @@ describe('Task Controller', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ title });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.body).toEqual(createdTask);
     expect(MockTask.create).toHaveBeenCalledWith(taskData);
     expect(MockTask.countDocuments).not.toHaveBeenCalled();
