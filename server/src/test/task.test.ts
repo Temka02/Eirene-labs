@@ -28,6 +28,48 @@ describe('Task Controller', () => {
     expect(res.statusCode).toBe(201);
   });
 
+  it('POST /api/tasks creates a task with default values', async () => {
+    const title = 'Подготовить отчёт';
+    const taskData = {
+      title,
+      status: 'todo',
+      priority: 'medium',
+      deadlineType: 'none',
+      userId: 'u1',
+    } as const;
+    const createdTask = {
+      ...taskData,
+      _id: '67547521ea18bc62e95f1a08',
+      projectId: null,
+      checklist: [],
+    };
+    MockTask.create.mockResolvedValueOnce(createdTask as any);
+
+    const res = await request(app)
+      .post('/api/tasks')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual(createdTask);
+    expect(MockTask.create).toHaveBeenCalledWith(taskData);
+    expect(MockTask.countDocuments).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/tasks rejects a sixth active task', async () => {
+    MockTask.countDocuments.mockResolvedValueOnce(5);
+
+    const res = await request(app)
+      .post('/api/tasks')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Сверить таблицу', status: 'in_progress' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toEqual({ error: 'Limit of 5 active tasks reached' });
+    expect(MockTask.countDocuments).toHaveBeenCalledWith({ userId: 'u1', status: 'in_progress' });
+    expect(MockTask.create).not.toHaveBeenCalled();
+  });
+
   it('PUT /tasks/:id - limit check & done trigger', async () => {
     MockNotification.create.mockResolvedValue({ _id: 'n1' } as any);
     MockTask.countDocuments.mockResolvedValueOnce(5);
