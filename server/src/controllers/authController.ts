@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node';
-import { Request, Response } from 'express';
+import { CookieOptions, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import { registerSchema, loginSchema } from '../utils/validation';
@@ -131,6 +131,14 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
   }
 };
 
+const useSecureCookie = process.env.NODE_ENV === 'production';
+const refreshCookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: useSecureCookie,
+  sameSite: useSecureCookie ? 'none' : 'lax',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
 const generateTokens = (userId: string) => {
   const accessToken = jwt.sign({ userId }, process.env.JWT_SECRET!, { expiresIn: '15m' });
   const refreshToken = jwt.sign({ userId }, process.env.JWT_REFRESH_SECRET!, { expiresIn: '7d' });
@@ -189,12 +197,7 @@ export const register = async (req: Request, res: Response) => {
     const user = await User.create(data);
     const { accessToken, refreshToken } = generateTokens(user._id.toString());
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'none',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
     Sentry.setUser({
       id: user._id.toString(),
@@ -264,12 +267,7 @@ export const login = async (req: Request, res: Response) => {
 
     const { accessToken, refreshToken } = generateTokens(user._id.toString());
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'none',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
     Sentry.setUser({
       id: user._id.toString(),
@@ -338,12 +336,7 @@ export const refresh = async (req: Request, res: Response) => {
     const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET!) as { userId: string };
     const { accessToken, refreshToken } = generateTokens(decoded.userId);
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'none',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie('refreshToken', refreshToken, refreshCookieOptions);
 
     res.json({ accessToken });
   } catch {
