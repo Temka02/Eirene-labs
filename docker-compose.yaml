@@ -1,0 +1,47 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    environment:
+      NODE_ENV: development
+      PORT: "5000"
+      CLIENT_URL: http://localhost:5000
+      MONGO_URI: mongodb://mongo:27017/eirene_lab6
+    command:
+      - sh
+      - -ec
+      - |
+        export JWT_SECRET="$$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+        export JWT_REFRESH_SECRET="$$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+        exec node dist/index.js
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health').then(res => { if (!res.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mongo:
+    image: mongo:8.0.12
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ ping: 1 }).ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      target: tests
+    profiles: ["test"]
+    command: ["npm", "--prefix", "server", "test", "--", "--runInBand"]
+
+volumes:
+  mongo-data:

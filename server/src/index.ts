@@ -11,6 +11,7 @@ import { env } from './config/env';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { extname } from 'node:path';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './config/swagger';
 import { connectDB } from './config/db';
@@ -45,8 +46,10 @@ app.use(cookieParser());
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+const clientDir = process.env.EIRENE_CLIENT_DIR;
+
 app.use((req, res, next) => {
-  if (!req.path.startsWith('/api-docs')) {
+  if ((!clientDir || req.path.startsWith('/api/')) && !req.path.startsWith('/api-docs')) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
   }
   next();
@@ -62,6 +65,17 @@ app.use('/api/projects', projectRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/calendar', calendarRoutes);
+if (clientDir) {
+  app.use(express.static(clientDir));
+  app.get('/{*path}', (req, res, next) => {
+    if (req.path === '/api' || req.path.startsWith('/api/') || extname(req.path)) {
+      next();
+      return;
+    }
+    res.sendFile('index.html', { root: clientDir });
+  });
+}
+
 app.use(errorHandler);
 
 const startServer = async () => {
